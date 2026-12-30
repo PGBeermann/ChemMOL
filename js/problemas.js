@@ -59,28 +59,35 @@ function armar(tipo, nivel, s){
   const E = (v, m) => { if (isFinite(v) && v > 0) err.push({v, m}); };
 
   // Masa molar como primer paso cuando hace falta
+  const S_ = s.p.replace('átomos','átomo').replace('moléculas','molécula').replace('unidades','unidad');
+  const lista = Object.keys(comp).map(e => `${comp[e]} átomo${comp[e]>1?'s':''} de ${ELEM[e][0]}`).join(', ').replace(/, ([^,]*)$/, ' y $1');
+  // v: narración para la voz
   const pasoMM = () => {
-    if (nivel > 1 && !(esElemento(s.f) && !s.dia)) pasos.push({t:`Calcula la masa molar de ${F}`, h:`<i>M</i> = ${sm} = <b>${Mt} g/mol</b>`});
-    else pasos.push({t:`Identifica la masa molar de ${F}`, h:`<i>M</i> = <b>${Mt} g/mol</b>`});
+    if (nivel > 1 && !(esElemento(s.f) && !s.dia)) pasos.push({t:`Calcula la masa molar de ${F}`, h:`<i>M</i> = ${sm} = <b>${Mt} g/mol</b>`, v:`Primero necesitas la masa molar. En cada ${S_} de ${F} hay ${lista}. Suma sus masas atómicas y obtienes ${Mt} g/mol.`});
+    else pasos.push({t:`Identifica la masa molar de ${F}`, h:`<i>M</i> = <b>${Mt} g/mol</b>`, v:`La masa molar de ${F} es de ${Mt} g/mol. Esa es la masa de un solo mol.`});
   };
   const pasoGas = () => {
     if (c.tpn) return;
     let h = `<i>T</i> = ${c.tC} + 273.15 = <b>${c.T.toFixed(2)} K</b>`;
     if (c.f) h += `<br><i>P</i> = ${c.Pd} ${tach(c.uP)} × ${fr('1 atm', `${c.f} ${tach(c.uP)}`)} = <b>${num(c.P,4)} atm</b>`;
-    pasos.push({t: c.f ? 'Convierte temperatura y presión' : 'Convierte la temperatura a kelvin', h});
+    pasos.push({t: c.f ? 'Convierte temperatura y presión' : 'Convierte la temperatura a kelvin', h, v:`Pasa la temperatura a kelvin: ${c.tC} más 273.15 son ${c.T.toFixed(2)} K.` + (c.f ? ` Ahora la presión: divide ${c.Pd} ${c.uP} entre ${c.f}, y quedan ${num(c.P,4)} atm.` : '')});
   };
   const erroresGas = (n, V) => {   // n→V ; devuelve pares de error para V o para n
     const o = [];
     if (!c.tpn){
       o.push([c.tC/c.T, 'Usaste la temperatura en °C. La ecuación del gas ideal exige kelvin: suma 273.15.']);
       o.push([(VM)/(R_ATM*c.T/c.P), 'Usaste 22.4 L/mol, que solo vale a 0 °C y 1 atm. Aquí las condiciones son otras: usa <i>PV = nRT</i>.']);
-      if (c.f) o.push([1/c.f, `No convertiste la presión de ${c.uP} a atm. Divide entre ${c.f} antes de usar R = 0.08206.`]);
+      if (c.f) o.push([1/c.f, `No convertiste la presión de ${c.uP} a atm. Divide entre ${c.f} antes de aplicar la ecuación.`]);
       o.push([c.P*c.P, 'La presión quedó en el lugar contrario: a mayor presión, menor volumen.']);
     }
     return o;
   };
   const mgkg = nivel === 3 && tipo[0] === 'm' ? az(['mg','kg','g']) : 'g';
   const factorM = {g:1, mg:1e3, kg:1e-3}[mgkg];
+
+  const vC = (d, m) => (mgkg === 'mg' ? 'Un gramo tiene mil miligramos' : 'Un kilogramo tiene mil gramos') + `, así que ${num(d)} ${mgkg} son ${num(m)} g.`;
+  const vGV = 'De la ecuación del gas ideal, el volumen es igual a los moles por la constante R, por la temperatura, y todo dividido entre la presión.';
+  const vGn = 'De la ecuación del gas ideal, los moles son la presión por el volumen, dividido entre la constante R por la temperatura.';
 
   switch (tipo){
   case 'nm':
@@ -89,9 +96,9 @@ function armar(tipo, nivel, s){
     pq = '¿El resultado será mayor o menor que la masa de 1 mol?'; pO = ['Menor que la de 1 mol','Mayor que la de 1 mol'];
     pistas.push('Busca un factor que tenga <b>g</b> arriba y <b>mol</b> abajo.', `La masa molar es el puente: <i>m</i> = <i>n</i> × <i>M</i>.`);
     pasoMM();
-    pasos.push({t:'Multiplica para que se cancele «mol»', h:`${nT} ${tach('mol')} × ${fr(`${Mt} g`, `1 ${tach('mol')}`)} = <b>${num(resp)} g</b>`});
+    pasos.push({t:'Multiplica para que se cancele «mol»', h:`${nT} ${tach('mol')} × ${fr(`${Mt} g`, `1 ${tach('mol')}`)} = <b>${num(resp)} g</b>`, v:`Cada mol tiene una masa de ${Mt} g, y tienes ${nT} mol. Multiplica ${nT} por ${Mt}, y el resultado es ${num(resp)} g.`});
     E(nR/M, 'Dividiste. Revisa las unidades: mol × g/mol da g; mol ÷ (g/mol) da mol²/g, que no es una masa.');
-    E(M/nR, 'Dividiste la masa molar entre los moles. Si 1 mol tiene masa <i>M</i>, varios moles tienen varias veces <i>M</i>.');
+    E(M/nR, 'Dividiste la masa molar entre los moles. Si hay varios moles, la masa es varias veces la de 1 mol.');
     E(M, 'Esa es la masa de 1 mol. Falta tomar en cuenta cuántos moles hay.');
     break;
   case 'mn': {
@@ -99,9 +106,9 @@ function armar(tipo, nivel, s){
     texto = `¿Cuántos moles hay en <b>${num(md)} ${mgkg}</b> de ${s.n}, ${F}?`;
     pq = '¿Habrá más o menos de 1 mol?'; pO = ['Menos de 1 mol','Más de 1 mol'];
     pistas.push('Compara la masa que tienes con la masa de 1 mol: ¿cuántas veces cabe?', 'Usa el factor con <b>mol</b> arriba y <b>g</b> abajo: <i>n</i> = <i>m</i> / <i>M</i>.');
-    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${tach(mgkg)} × ${mgkg==='mg'?fr('1 g',`1000 ${tach('mg')}`):fr('1000 g',`1 ${tach('kg')}`)} = <b>${num(m)} g</b>`});
+    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${tach(mgkg)} × ${mgkg==='mg'?fr('1 g',`1000 ${tach('mg')}`):fr('1000 g',`1 ${tach('kg')}`)} = <b>${num(m)} g</b>`, v:vC(md,m)});
     pasoMM();
-    pasos.push({t:'Multiplica para que se cancele «g»', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(resp)} mol</b>`});
+    pasos.push({t:'Multiplica para que se cancele «g»', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(resp)} mol</b>`, v:`Pregúntate cuántas veces cabe la masa de un mol en la muestra. Divide ${num(m)} entre ${Mt}, y obtienes ${num(resp)} mol. Los gramos se cancelan.`});
     if (mgkg !== 'g') E(md/M, `Usaste la masa en ${mgkg}. La masa molar está en g/mol, así que primero convierte a gramos.`);
     E(m*M, 'Multiplicaste. Revisa las unidades: g × g/mol da g²/mol, no mol.');
     E(M/m, 'La división quedó invertida. La pregunta es cuántas masas molares caben en la muestra: <i>m</i> / <i>M</i>.');
@@ -111,7 +118,7 @@ function armar(tipo, nivel, s){
     texto = `¿Cuántas ${s.p} hay en <b>${nT} mol</b> de ${s.n}, ${F}?`.replace('Cuántas átomos','Cuántos átomos');
     pq = '¿Será mayor o menor que 6.022 × 10<sup>23</sup>?'; pO = ['Menor','Mayor'];
     pistas.push('Un mol de cualquier sustancia contiene el mismo número de entidades.', '<i>N</i> = <i>n</i> × <i>N</i><sub>A</sub>. No necesitas la masa molar.');
-    pasos.push({t:'Usa la constante de Avogadro como factor', h:`${nT} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} = <b>${num(resp)} ${s.p}</b>`});
+    pasos.push({t:'Usa la constante de Avogadro como factor', h:`${nT} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} = <b>${num(resp)} ${s.p}</b>`, v:`Cada mol contiene 6.022 × 10<sup>23</sup> ${s.p}. Multiplica ese número por ${nT}, y obtienes ${num(resp)} ${s.p}.`});
     E(NA, 'Ese es el número de partículas de 1 mol. Falta considerar cuántos moles hay.');
     E(nR/NA, 'Dividiste. Un resultado menor que 1 partícula no tiene sentido para una muestra que se puede pesar.');
     E(NA/nR, 'Dividiste N<sub>A</sub> entre los moles. Más moles significa más partículas: multiplica.');
@@ -122,7 +129,7 @@ function armar(tipo, nivel, s){
     texto = `Una muestra contiene <b>${num(N)} ${s.p}</b> de ${s.n}, ${F}. ¿Cuántos moles son?`;
     pq = '¿Habrá más o menos de 1 mol?'; pO = ['Menos de 1 mol','Más de 1 mol'];
     pistas.push('Compara los exponentes: ¿la muestra tiene más o menos que 6.022 × 10<sup>23</sup>?', '<i>n</i> = <i>N</i> / <i>N</i><sub>A</sub>.');
-    pasos.push({t:'Divide entre la constante de Avogadro', h:`${num(N)} ${tach(s.p)} × ${fr('1 mol', `6.022 × 10<sup>23</sup> ${tach(s.p)}`)} = <b>${num(resp)} mol</b>`});
+    pasos.push({t:'Divide entre la constante de Avogadro', h:`${num(N)} ${tach(s.p)} × ${fr('1 mol', `6.022 × 10<sup>23</sup> ${tach(s.p)}`)} = <b>${num(resp)} mol</b>`, v:`Un mol son 6.022 × 10<sup>23</sup> ${s.p}. Divide ${num(N)} entre ese número, y obtienes ${num(resp)} mol.`});
     E(N*NA, 'Multiplicaste. Un exponente cercano a 47 es absurdo para una muestra de laboratorio: divide.');
     E(NA/N, 'La división quedó invertida: es <i>N</i> / <i>N</i><sub>A</sub>.');
     break; }
@@ -133,8 +140,8 @@ function armar(tipo, nivel, s){
     pq = '¿Será mayor o menor que 6.022 × 10<sup>23</sup>?'; pO = ['Menor','Mayor'];
     const ent = s.p.replace('moléculas','molécula').replace('unidades','unidad');
     pistas.push(`Mira la fórmula: ¿cuántos átomos de ${el} hay en una sola ${ent}?`, `Son dos factores: ${k} átomos de ${el} por ${ent}, y 6.022 × 10<sup>23</sup> por mol.`);
-    pasos.push({t:`Cuenta los átomos de ${el} en la fórmula`, h:`1 ${ent} de ${F} tiene <b>${k} átomo${k>1?'s':''} de ${el}</b>`});
-    pasos.push({t:'Encadena los dos factores', h:`${nT} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} × ${k} = <b>${num(resp)} átomos de ${el}</b>`});
+    pasos.push({t:`Cuenta los átomos de ${el} en la fórmula`, h:`1 ${ent} de ${F} tiene <b>${k} átomo${k>1?'s':''} de ${el}</b>`, v:`Mira la fórmula: en cada ${ent} de ${F} hay ${k} átomo${k>1?'s':''} de ${el}.`});
+    pasos.push({t:'Encadena los dos factores', h:`${nT} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} × ${k} = <b>${num(resp)} átomos de ${el}</b>`, v:`Al multiplicar ${nT} mol por la constante de Avogadro obtienes el número de ${s.p}. Luego multiplica por ${k}, porque cada ${ent} aporta ${k} átomo${k>1?'s':''} de ${el}. En total son ${num(resp)} átomos de ${el}.`});
     if (k > 1){ E(nR*NA, `Ese es el número de ${s.p}. Cada una tiene ${k} átomos de ${el}: falta multiplicar.`); E(nR*NA/k, `Dividiste entre ${k}. Hay más átomos que ${s.p}, no menos.`); }
     const tot = Object.values(comp).reduce((a,b)=>a+b,0); if (tot !== k) E(nR*NA*tot, `Contaste todos los átomos de la fórmula. La pregunta es solo por ${el}.`);
     E(nR*k, 'Tienes los moles de átomos. Falta multiplicar por 6.022 × 10<sup>23</sup>.');
@@ -144,9 +151,9 @@ function armar(tipo, nivel, s){
     texto = `¿Qué volumen ocupan <b>${nT} mol</b> de ${s.n}, ${F}, como gas ideal a <b>${c.txt}</b>?`;
     pq = '¿Será mayor o menor que 22.4 L?'; pO = ['Menor que 22.4 L','Mayor que 22.4 L'];
     if (c.tpn){ pistas.push('A 0 °C y 1 atm, un mol de gas ideal ocupa siempre el mismo volumen.', '<i>V</i> = <i>n</i> × 22.4 L/mol.');
-      pasos.push({t:'Usa el volumen molar a 0 °C y 1 atm', h:`${nT} ${tach('mol')} × ${fr('22.414 L', `1 ${tach('mol')}`)} = <b>${num(resp)} L</b>`}); }
+      pasos.push({t:'Usa el volumen molar a 0 °C y 1 atm', h:`${nT} ${tach('mol')} × ${fr('22.414 L', `1 ${tach('mol')}`)} = <b>${num(resp)} L</b>`, v:`En estas condiciones, cada mol de gas ocupa 22.4 L. Multiplica por ${nT}, y obtienes ${num(resp)} L.`}); }
     else { pistas.push('No estás a 0 °C y 1 atm, así que 22.4 L/mol no sirve. ¿Qué ecuación relaciona P, V, n y T?', '<i>V</i> = <i>nRT</i> / <i>P</i>, con T en kelvin, P en atm y R = 0.08206 L·atm/(mol·K).');
-      pasoGas(); pasos.push({t:'Despeja V de PV = nRT', h:`<i>V</i> = ${fr('<i>nRT</i>','<i>P</i>')} = ${fr(`${nT} × 0.08206 × ${c.T.toFixed(2)}`, num(c.P,4))} = <b>${num(resp)} L</b>`}); }
+      pasoGas(); pasos.push({t:'Despeja V de PV = nRT', h:`<i>V</i> = ${fr('<i>nRT</i>','<i>P</i>')} = ${fr(`${nT} × 0.08206 × ${c.T.toFixed(2)}`, num(c.P,4))} = <b>${num(resp)} L</b>`, v:`${vGV} Al sustituir los valores, el volumen es de ${num(resp)} L.`}); }
     erroresGas().forEach(([r,m]) => E(resp*r, m));
     if (c.tpn){ E(nR/VM, 'Dividiste entre 22.4. Más moles ocupan más volumen: multiplica.'); E(VM/nR, 'La división quedó invertida: más moles ocupan más volumen.'); }
     E(nR*M, 'Calculaste la masa. Para el volumen de un gas la masa molar no interviene.');
@@ -156,9 +163,9 @@ function armar(tipo, nivel, s){
     texto = `¿Cuántos moles hay en <b>${num(V)} L</b> de ${s.n} gaseoso, ${F}, medidos a <b>${c.txt}</b>?`;
     pq = '¿Habrá más o menos de 1 mol?'; pO = ['Menos de 1 mol','Más de 1 mol'];
     if (c.tpn){ pistas.push('¿Cuántas veces cabe el volumen de 1 mol en este volumen?', '<i>n</i> = <i>V</i> / 22.4 L/mol.');
-      pasos.push({t:'Divide entre el volumen molar', h:`${num(V)} ${tach('L')} × ${fr('1 mol', `22.414 ${tach('L')}`)} = <b>${num(resp)} mol</b>`}); }
+      pasos.push({t:'Divide entre el volumen molar', h:`${num(V)} ${tach('L')} × ${fr('1 mol', `22.414 ${tach('L')}`)} = <b>${num(resp)} mol</b>`, v:`En estas condiciones, cada mol de gas ocupa 22.4 L. Divide ${num(V)} L entre ese volumen, y obtienes ${num(resp)} mol.`}); }
     else { pistas.push('Las condiciones no son 0 °C y 1 atm. Usa la ecuación del gas ideal.', '<i>n</i> = <i>PV</i> / <i>RT</i>, con T en kelvin y P en atm.');
-      pasoGas(); pasos.push({t:'Despeja n de PV = nRT', h:`<i>n</i> = ${fr('<i>PV</i>','<i>RT</i>')} = ${fr(`${num(c.P,4)} × ${num(V)}`, `0.08206 × ${c.T.toFixed(2)}`)} = <b>${num(resp)} mol</b>`}); }
+      pasoGas(); pasos.push({t:'Despeja n de PV = nRT', h:`<i>n</i> = ${fr('<i>PV</i>','<i>RT</i>')} = ${fr(`${num(c.P,4)} × ${num(V)}`, `0.08206 × ${c.T.toFixed(2)}`)} = <b>${num(resp)} mol</b>`, v:`${vGn} Al sustituir los valores, obtienes ${num(resp)} mol.`}); }
     erroresGas().forEach(([r,m]) => E(resp/r, m));
     if (c.tpn){ E(V*VM, 'Multiplicaste. L × L/mol no da mol: divide entre 22.4.'); E(VM/V, 'La división quedó invertida: es <i>V</i> / 22.4.'); }
     break; }
@@ -167,10 +174,10 @@ function armar(tipo, nivel, s){
     texto = `¿Cuántas ${s.p} hay en <b>${num(md)} ${mgkg}</b> de ${s.n}, ${F}?`.replace('Cuántas átomos','Cuántos átomos');
     pq = '¿Será mayor o menor que 6.022 × 10<sup>23</sup>?'; pO = ['Menor','Mayor'];
     pistas.push('No hay camino directo de masa a partículas: pasa por el mol.', '<i>N</i> = (<i>m</i> / <i>M</i>) × <i>N</i><sub>A</sub>.');
-    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${mgkg} = <b>${num(m)} g</b>`});
+    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${mgkg} = <b>${num(m)} g</b>`, v:vC(md,m)});
     pasoMM();
-    pasos.push({t:'De masa a mol', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(n,4)} mol</b>`});
-    pasos.push({t:'De mol a partículas', h:`${num(n,4)} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} = <b>${num(resp)} ${s.p}</b>`});
+    pasos.push({t:'De masa a mol', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(n,4)} mol</b>`, v:`Pasa de masa a mol: divide ${num(m)} g entre ${Mt}, y obtienes ${num(n,4)} mol.`});
+    pasos.push({t:'De mol a partículas', h:`${num(n,4)} ${tach('mol')} × ${fr('6.022 × 10<sup>23</sup>', `1 ${tach('mol')}`)} = <b>${num(resp)} ${s.p}</b>`, v:`Ya en moles, multiplica por la constante de Avogadro, 6.022 × 10<sup>23</sup>. Son ${num(resp)} ${s.p}.`});
     if (mgkg !== 'g') E(md/M*NA, `Usaste la masa en ${mgkg} con una masa molar en g/mol. Convierte primero a gramos.`);
     E(m*NA, 'Multiplicaste gramos por N<sub>A</sub>. Esa constante cuenta partículas por mol, no por gramo.');
     E(m*M*NA, 'En el primer paso multiplicaste por la masa molar. Para pasar de g a mol se divide.');
@@ -181,11 +188,11 @@ function armar(tipo, nivel, s){
     texto = `¿Qué volumen ocupan <b>${num(md)} ${mgkg}</b> de ${s.n}, ${F}, como gas ideal a <b>${c.txt}</b>?`;
     pq = '¿Será mayor o menor que 22.4 L?'; pO = ['Menor que 22.4 L','Mayor que 22.4 L'];
     pistas.push('Primero convierte la masa en moles.', 'Después usa '+(c.tpn?'22.4 L/mol.':'<i>V</i> = <i>nRT</i> / <i>P</i>, con T en kelvin y P en atm.'));
-    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${mgkg} = <b>${num(m)} g</b>`});
+    if (mgkg !== 'g') pasos.push({t:'Convierte la masa a gramos', h:`${num(md)} ${mgkg} = <b>${num(m)} g</b>`, v:vC(md,m)});
     pasoMM();
-    pasos.push({t:'De masa a mol', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(n,4)} mol</b>`});
+    pasos.push({t:'De masa a mol', h:`${num(m)} ${tach('g')} × ${fr('1 mol', `${Mt} ${tach('g')}`)} = <b>${num(n,4)} mol</b>`, v:`Pasa de masa a mol: divide ${num(m)} g entre ${Mt}, y obtienes ${num(n,4)} mol.`});
     pasoGas();
-    pasos.push({t:'De mol a volumen', h: c.tpn ? `${num(n,4)} ${tach('mol')} × ${fr('22.414 L', `1 ${tach('mol')}`)} = <b>${num(resp)} L</b>` : `<i>V</i> = ${fr(`${num(n,4)} × 0.08206 × ${c.T.toFixed(2)}`, num(c.P,4))} = <b>${num(resp)} L</b>`});
+    pasos.push({t:'De mol a volumen', h: c.tpn ? `${num(n,4)} ${tach('mol')} × ${fr('22.414 L', `1 ${tach('mol')}`)} = <b>${num(resp)} L</b>` : `<i>V</i> = ${fr(`${num(n,4)} × 0.08206 × ${c.T.toFixed(2)}`, num(c.P,4))} = <b>${num(resp)} L</b>`, v: c.tpn ? `En estas condiciones, cada mol ocupa 22.4 L. Multiplica, y obtienes ${num(resp)} L.` : `${vGV} Al sustituir los valores, el volumen es de ${num(resp)} L.`});
     if (mgkg !== 'g') E(resp*factorM, `Usaste la masa en ${mgkg}. Convierte primero a gramos.`);
     erroresGas().forEach(([r,t]) => E(resp*r, t));
     E(resp*M, 'Usaste los gramos como si fueran moles. Divide primero entre la masa molar.');
@@ -197,9 +204,9 @@ function armar(tipo, nivel, s){
     pq = '¿El resultado será mayor o menor que la masa de 1 mol?'; pO = ['Menor que la de 1 mol','Mayor que la de 1 mol'];
     pistas.push('Primero averigua cuántos moles de gas hay.', (c.tpn?'<i>n</i> = <i>V</i> / 22.4 L/mol':'<i>n</i> = <i>PV</i> / <i>RT</i>')+', y luego <i>m</i> = <i>n</i> × <i>M</i>.');
     pasoGas();
-    pasos.push({t:'De volumen a mol', h: c.tpn ? `${num(V)} ${tach('L')} × ${fr('1 mol', `22.414 ${tach('L')}`)} = <b>${num(n,4)} mol</b>` : `<i>n</i> = ${fr(`${num(c.P,4)} × ${num(V)}`, `0.08206 × ${c.T.toFixed(2)}`)} = <b>${num(n,4)} mol</b>`});
+    pasos.push({t:'De volumen a mol', h: c.tpn ? `${num(V)} ${tach('L')} × ${fr('1 mol', `22.414 ${tach('L')}`)} = <b>${num(n,4)} mol</b>` : `<i>n</i> = ${fr(`${num(c.P,4)} × ${num(V)}`, `0.08206 × ${c.T.toFixed(2)}`)} = <b>${num(n,4)} mol</b>`, v: c.tpn ? `En estas condiciones, cada mol de gas ocupa 22.4 L. Divide ${num(V)} L entre ese volumen, y obtienes ${num(n,4)} mol.` : `${vGn} Al sustituir los valores, obtienes ${num(n,4)} mol.`});
     pasoMM();
-    pasos.push({t:'De mol a masa', h:`${num(n,4)} ${tach('mol')} × ${fr(`${Mt} g`, `1 ${tach('mol')}`)} = <b>${num(resp)} g</b>`});
+    pasos.push({t:'De mol a masa', h:`${num(n,4)} ${tach('mol')} × ${fr(`${Mt} g`, `1 ${tach('mol')}`)} = <b>${num(resp)} g</b>`, v:`Por último, pasa de mol a masa: multiplica ${num(n,4)} por ${Mt}, y el resultado es ${num(resp)} g.`});
     erroresGas().forEach(([r,t]) => E(resp/r, t));
     E(n, 'Llegaste a los moles. Falta multiplicar por la masa molar.');
     E(V*M, 'Multiplicaste litros por la masa molar. Pasa primero de volumen a moles.');

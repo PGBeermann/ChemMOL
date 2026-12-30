@@ -12,7 +12,7 @@ const IC = {
   info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>'
 };
 /* ---------- Datos guardados en el teléfono ---------- */
-const VACIO = () => ({v:1, son:true, nombre:'', pts:0, racha:0, mejor:0, lec:{}, retos:{}, mis:{}, med:{}, ac:{masa:[0,0],part:[0,0],gas:[0,0],dos:[0,0]}, est:[0,0], rec:[], cfg:{g:'mixto',n:1}, txt:{}});
+const VACIO = () => ({v:1, son:true, nombre:'', pts:0, voz:true, racha:0, mejor:0, lec:{}, retos:{}, mis:{}, med:{}, ac:{masa:[0,0],part:[0,0],gas:[0,0],dos:[0,0]}, est:[0,0], rec:[], cfg:{g:'mixto',n:1}, txt:{}});
 let D = VACIO();
 try { const g = JSON.parse(localStorage.getItem('chemmol')); if (g && g.v === 1) D = Object.assign(D, g); } catch(e){}
 const guarda = () => { try { localStorage.setItem('chemmol', JSON.stringify(D)); } catch(e){} };
@@ -31,9 +31,20 @@ function confeti(){
   (function L(){ x.clearRect(0,0,W,H); for (const p of P){ p.x+=p.a; p.y+=p.b; p.b+=.32; p.g+=.08; for (const [e,a,b] of GEO[p.f]){ x.beginPath(); x.arc(p.x+(a*Math.cos(p.g)-b*Math.sin(p.g))*p.r, p.y+(a*Math.sin(p.g)+b*Math.cos(p.g))*p.r, CPK[e][1]*p.r, 0, 6.3); x.fillStyle=CPK[e][0]; x.fill(); x.strokeStyle='#22123A55'; x.stroke(); } } ++n < 110 ? requestAnimationFrame(L) : c.remove(); })();
 }
 
+/* ---------- Explicación hablada ---------- */
+const IC_VOZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>', IC_ALTO = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const barraVoz = () => `<div class="voz"><button class="vz" type="button"></button><label><input type="checkbox" class="va" ${D.voz?'checked':''}> Explicar siempre con voz</label></div>`;
+function explica(pasos){
+  const b = $('.vz'), pinta = a => { if (b.isConnected) b.innerHTML = a ? IC_ALTO + 'Detener' : IC_VOZ + 'Escuchar la explicación'; };
+  Voz.para(); Voz.alCambiar = pinta; pinta(false);
+  b.onclick = () => Voz.activa ? Voz.para() : Voz.di(pasos);
+  $('.va').onchange = e => { D.voz = e.target.checked; guarda(); if (!D.voz) Voz.para(); };
+  if (D.voz && D.son) Voz.di(pasos, 750);
+}
 /* ---------- Navegación ---------- */
 let limpia = null, atras = null, vigia = null;
 function monta(html, volver){
+  Voz.alCambiar = null; Voz.para();
   if (limpia){ limpia(); limpia = null; } cierra(true); teclado = null; $$('.conf').forEach(c => c.remove()); vista.innerHTML = nb(html); atras = volver || null;
   const c = $('.cuerpo'); if (c) c.scrollTop = 0; vista.focus({preventScroll:true});
   const v = $('[data-atras]'); if (v) v.onclick = regresa;
@@ -48,7 +59,7 @@ let foco;
 function hoja(t, html){ foco = document.activeElement; capa.innerHTML = `<div class="hoja" role="dialog" aria-modal="true" aria-label="${t}"><div class="hc"><h3>${t}</h3><button class="x" data-x aria-label="Cerrar">×</button></div>${nb(html)}</div>`; capa.hidden = false; vista.inert = true; $('[data-x]').onclick = () => { Sonido.toca('volver'); cierra(); }; $('[data-x]').focus({preventScroll:true}); vigila(); return $('.hoja'); }
 function cierra(m){ if (capa.hidden) return; capa.hidden = true; capa.innerHTML = ''; vista.inert = false; teclaHoja = null; if (!m){ if (foco && foco.isConnected) foco.focus({preventScroll:true}); vigila(); } }
 capa.addEventListener('click', e => { if (e.target === capa) cierra(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-son]'); if (!b) return; D.son = Sonido.activo = !D.son; guarda(); Sonido.toca('toque'); b.innerHTML = D.son ? IC.son : IC.mudo; b.setAttribute('aria-label', D.son ? 'Silenciar' : 'Activar sonido'); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-son]'); if (!b) return; D.son = Sonido.activo = !D.son; guarda(); if (!D.son) Voz.para(); Sonido.toca('toque'); b.innerHTML = D.son ? IC.son : IC.mudo; b.setAttribute('aria-label', D.son ? 'Silenciar' : 'Activar sonido'); });
 let teclado = null, teclaHoja = null;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !('CloseWatcher' in window)) { if (!capa.hidden || atras) regresa(); return; } if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; const f = teclaHoja || (capa.hidden && teclado); if (f && f(e.key)) e.preventDefault(); });
 
@@ -99,7 +110,7 @@ function leccion(i, j){
   $('#sg').onclick = () => { Sonido.toca('paso'); fin ? (LECCIONES[i+1] ? leccion(i+1, 0) : practica()) : leccion(i, j+1); };
   if (P.q) $$('.ops button').forEach(b => b.onclick = () => { const k = +b.dataset.k, ok = k === P.q.c;
     $$('.ops button').forEach((x,q) => { x.disabled = true; if (q === P.q.c) x.className = 'si'; else if (q === k) x.className = 'no'; });
-    Sonido.toca(ok?'bien':'mal'); vibra(ok?30:[40,40,40]); $('#fb').innerHTML = `<div class="fb ${ok?'b':'m'}"><b class="t">${ok?'Correcto':'No es esa'}</b>${nb(P.q.e)}</div>`; $('#fb').scrollIntoView({block:'end',behavior:REDUCE?'auto':'smooth'}); $('#sg').disabled = false;
+    Sonido.toca(ok?'bien':'mal'); vibra(ok?30:[40,40,40]); $('#fb').innerHTML = `<div class="fb ${ok?'b':'m'}"><b class="t">${ok?'Correcto':'No es esa'}</b>${nb(P.q.e)}</div>${barraVoz()}`; $('#fb').scrollIntoView({block:'end',behavior:REDUCE?'auto':'smooth'}); explica([{h:(ok ? 'Correcto. ' : `No es esa. La respuesta correcta es: ${P.q.o[P.q.c]}. `) + P.q.e, el:$('#fb .fb')}]); $('#sg').disabled = false;
     if (!D.lec[L.id]){ D.lec[L.id] = 1; D.pts += 10; guarda(); medalla('lec1'); if (LECCIONES.every(l => D.lec[l.id])) medalla('lecT'); } });
 }
 /* ---------- Práctica ---------- */
@@ -146,7 +157,7 @@ function ronda(R, T){
     intentos++; const r = evaluar(p, x);
     if (r.ok) return termina(true);
     Sonido.toca('mal'); vibra([40,40,40]); if (intentos === 1) T.fallos.push({t:TIPOS[p.tipo].t, m:r.m}); D.racha = 0; guarda();
-    $('#fb').innerHTML = `<div class="fb m"><b class="t">Revisa: ${muestraNum(man, exp)} ${p.unidad}</b>${nb(r.m)}</div>`; $('#fb').scrollIntoView({block:'end',behavior:REDUCE?'auto':'smooth'}); man = ''; exp = null; pinta();
+    $('#fb').innerHTML = `<div class="fb m"><b class="t">Revisa: ${muestraNum(man, exp)} ${p.unidad}</b>${nb(r.m)}</div>${barraVoz()}`; $('#fb').scrollIntoView({block:'end',behavior:REDUCE?'auto':'smooth'}); explica([{h:'Revisa tu respuesta. ' + r.m, el:$('#fb .fb')}]); man = ''; exp = null; pinta();
     if (intentos >= 2) $('#so').style.background = 'var(--azufre)';
   }
   function termina(ok, rendido){
@@ -155,8 +166,10 @@ function ronda(R, T){
     if (ok){ pts = Math.max(2, (intentos === 1 ? 10 : intentos === 2 ? 6 : 3) - pistas*2) + (bE ? 2 : 0); if (primero){ D.ac[g][0]++; T.ok++; D.racha++; D.mejor = Math.max(D.mejor, D.racha); } T.pts += pts; D.pts += pts; Sonido.toca('bien'); vibra(35); }
     else { D.racha = 0; if (!intentos) T.fallos.push({t:TIPOS[p.tipo].t, m:'Viste la solución sin intentarlo.'}); }
     guarda(); if (D.racha >= 5) medalla('r5'); if (D.racha >= 10) medalla('r10'); if (D.est[0] >= 20) medalla('est');
-    $('#ps').innerHTML = ''; $('#fb').innerHTML = `<div class="fb ${ok?'b':'i'}"><b class="t">${ok ? `Correcto, +${pts} puntos` : 'La respuesta es ' + num(p.resp) + ' ' + p.unidad}</b>${bE ? 'Tu estimación también acertó: ' : 'Tu estimación apuntaba al otro lado. Lo correcto era: '}${p.pred.o[p.pred.ok].replace(/^./, c => c.toLowerCase())}.</div><h4 style="margin:16px 0 10px">Solución paso a paso</h4><ol class="pasos sol">${p.pasos.map((s,i) => `<li style="animation-delay:${.15+i*.3}s"><b>${s.t}</b><span>${nb(s.h)}</span></li>`).join('')}</ol><p class="ojo">${s1(p)}</p>`;
+    $('#ps').innerHTML = ''; $('#fb').innerHTML = `<div class="fb ${ok?'b':'i'}"><b class="t">${ok ? `Correcto, +${pts} puntos` : 'La respuesta es ' + num(p.resp) + ' ' + p.unidad}</b>${bE ? 'Tu estimación también acertó: ' : 'Tu estimación apuntaba al otro lado. Lo correcto era: '}${p.pred.o[p.pred.ok].replace(/^./, c => c.toLowerCase())}.</div>${barraVoz()}<h4 style="margin:16px 0 10px">Solución paso a paso</h4><ol class="pasos sol">${p.pasos.map((s,i) => `<li style="animation-delay:${.15+i*.3}s"><b>${s.t}</b><span>${nb(s.h)}</span></li>`).join('')}</ol><p class="ojo">${s1(p)}</p>`;
     mu.innerHTML = `<button class="pri ancho" id="sg">${R.i < R.total ? 'Siguiente problema' : 'Ver resultado'}</button>`; $('#sg').onclick = () => { Sonido.toca('paso'); ronda(R, T); }; $('#fb').scrollIntoView({block:'start',behavior:REDUCE?'auto':'smooth'}); teclado = k => k === 'Enter' && ($('#sg').click(), true); vista.focus({preventScroll:true});
+    const li = $$('.sol li'), lado = p.pred.o[p.pred.ok].replace(/^./, c => c.toLowerCase());
+    explica([{h:(ok ? 'Correcto. ' : `La respuesta es ${num(p.resp)} ${p.unidad}. `) + (bE ? 'Tu estimación también acertó. ' : `Tu estimación apuntaba al otro lado: lo correcto era ${lado}. `) + 'Veamos la solución.', el:$('#fb .fb')}, ...p.pasos.map((s,i) => ({h:s.v || s.t + '. ' + s.h, el:li[i]}))]);
   }
 }
 const s1 = p => `Se acepta un margen de 2 % por el redondeo. ¿Sabías? ${p.s.n[0].toUpperCase()+p.s.n.slice(1)}: ${p.s.d}.`;
@@ -197,7 +210,7 @@ function retos(){
 function reto(i){
   const r = RETOS[i], sg = RETOS[i+1];
   const logra = () => { if (!D.retos[r.id]){ D.retos[r.id] = 1; D.pts += 15; } guarda(); if (Object.keys(D.retos).length >= 10) medalla('crit'); };
-  const cierre = (c, t) => { $('#fb').innerHTML = `<div class="fb ${c}"><b class="t">${t}</b>${nb(r.e)}</div>`; $('#sg').disabled = false; $('#sg').textContent = sg ? 'Siguiente reto' : 'Volver a los retos'; $('#sg').onclick = () => { Sonido.toca('paso'); sg ? reto(i+1) : retos(); }; $('#fb').scrollIntoView({block:'start',behavior:REDUCE?'auto':'smooth'}); };
+  const cierre = (c, t) => { $('#fb').innerHTML = `<div class="fb ${c}"><b class="t">${t}</b>${nb(r.e)}</div>${barraVoz()}`; $('#sg').disabled = false; $('#sg').textContent = sg ? 'Siguiente reto' : 'Volver a los retos'; $('#sg').onclick = () => { Sonido.toca('paso'); sg ? reto(i+1) : retos(); }; $('#fb').scrollIntoView({block:'start',behavior:REDUCE?'auto':'smooth'}); explica([{h:t + '. ' + r.e, el:$('#fb .fb')}]); };
   const cuerpo = r.k === 'abierta' ? `<textarea class="campo" id="tx" maxlength="900" placeholder="Escribe tu razonamiento" aria-label="Tu razonamiento">${esc(D.txt[r.id]||'')}</textarea>` :
     r.k === 'error' ? `<div class="ops lin" id="o1">${r.l.map((o,k) => `<button data-k="${k}">${o}</button>`).join('')}</div>` : `<div class="ops" id="o1">${r.o.map((o,k) => `<button data-k="${k}">${o}</button>`).join('')}</div><div id="jz"></div>`;
   monta(cab(TK[r.k], btSon()) + `<div class="cuerpo"><h3>${r.t}</h3>${r.il ? `<div class="ilu">${r.il()}</div>` : ''}<p class="enun">${r.p}</p>${cuerpo}<div id="fb" aria-live="polite"></div></div><footer class="pieb"><button class="pri" id="sg" disabled>${r.k === 'abierta' ? 'Comparar mi respuesta' : r.k === 'error' ? 'Comprobar' : 'Comprobar ambas'}</button></footer>`, retos);
@@ -249,11 +262,11 @@ function avance(){
   $('#bo').onclick = () => { const h = hoja('¿Borrar todo tu avance?', `<p>Se pierden puntos, medallas, lecciones y textos escritos. No se puede deshacer.</p><button class="pri ancho" id="bs">Borrar mi avance</button>`); $('#bs', h).onclick = () => { const son = D.son; D = VACIO(); D.son = son; guarda(); Sonido.toca('volver'); avance(); aviso('Avance borrado'); }; };
 }
 function info(){
-  monta(cab('Créditos y referencias') + `<div class="cuerpo"><h3>ChemMOL</h3><p><b>Autor:</b> Dr. Pedro González Beermann<br>Universidad Autónoma de Chiriquí, Panamá, 2026<br>Versión 1.0</p><h4>Constantes que usa la aplicación</h4><p><i>N</i><sub>A</sub> = 6.022 140 76 × 10<sup>23</sup> mol<sup>−1</sup> (exacta)<br>R = 8.314 462 618 J/(mol·K) = 0.082 057 L·atm/(mol·K)<br>1 atm = 101.325 kPa = 760 mmHg</p><p>Los gases se tratan como ideales. Los gases reales, como NH<sub>3</sub> o SO<sub>2</sub>, se desvían un poco, sobre todo a presión alta.</p><h4>Referencias</h4><ul class="refs">
+  monta(cab('Créditos y referencias') + `<div class="cuerpo"><h3>ChemMOL</h3><p><b>Autor:</b> Dr. Pedro González Beermann<br>Universidad Autónoma de Chiriquí, Panamá, 2026<br>Versión 1.1</p><h4>Constantes que usa la aplicación</h4><p><i>N</i><sub>A</sub> = 6.022 140 76 × 10<sup>23</sup> mol<sup>−1</sup> (exacta)<br>R = 8.314 462 618 J/(mol·K) = 0.082 057 L·atm/(mol·K)<br>1 atm = 101.325 kPa = 760 mmHg</p><p>Los gases se tratan como ideales. Los gases reales, como NH<sub>3</sub> o SO<sub>2</sub>, se desvían un poco, sobre todo a presión alta.</p><h4>Referencias</h4><ul class="refs">
   <li>Marquardt, R., Meija, J., Mester, Z., Towns, M., Weir, R., Davis, R. y Stohner, J. (2018). Definition of the mole (IUPAC Recommendation 2017). <i>Pure and Applied Chemistry, 90</i>(1), 175–180. <a href="https://doi.org/10.1515/pac-2017-0106" target="_blank" rel="noopener">doi.org/10.1515/pac-2017-0106</a></li>
   <li>Prohaska, T., Irrgeher, J., Benefield, J. y otros (2022). Standard atomic weights of the elements 2021 (IUPAC Technical Report). <i>Pure and Applied Chemistry, 94</i>(5), 573–600. <a href="https://doi.org/10.1515/pac-2019-0603" target="_blank" rel="noopener">doi.org/10.1515/pac-2019-0603</a></li>
   <li>Fang, S.-C., Hart, C. y Clarke, D. (2014). Unpacking the meaning of the mole concept for secondary school teachers and students. <i>Journal of Chemical Education, 91</i>(3), 351–356. <a href="https://doi.org/10.1021/ed400128x" target="_blank" rel="noopener">doi.org/10.1021/ed400128x</a></li>
-  <li>Furió, C., Azcona, R. y Guisasola, J. (2002). The learning and teaching of the concepts «amount of substance» and «mole»: a review of the literature. <i>Chemistry Education Research and Practice, 3</i>(3), 277–292. <a href="https://doi.org/10.1039/B2RP90023H" target="_blank" rel="noopener">doi.org/10.1039/B2RP90023H</a></li></ul><p style="font-size:14.5px">Tipografía Archivo, licencia SIL OFL 1.1. La aplicación no recoge ni envía datos: todo queda en este dispositivo.</p></div>`, inicio);
+  <li>Furió, C., Azcona, R. y Guisasola, J. (2002). The learning and teaching of the concepts «amount of substance» and «mole»: a review of the literature. <i>Chemistry Education Research and Practice, 3</i>(3), 277–292. <a href="https://doi.org/10.1039/B2RP90023H" target="_blank" rel="noopener">doi.org/10.1039/B2RP90023H</a></li></ul><p style="font-size:14.5px">Tipografía Archivo, licencia SIL OFL 1.1. Voz sintética generada con Piper, modelo es_MX-claude-high, licencia Apache 2.0; sin conexión se usa la voz del dispositivo. Tu avance queda en este dispositivo. Para crear el audio solo se envía al servidor el texto de la explicación.</p></div>`, inicio);
 }
 /* ---------- Presentación: partículas dispersas que se ordenan en un cubo ---------- */
 function presentacion(){
@@ -265,6 +278,6 @@ function presentacion(){
   let ya = false; const sale = g => { if (ya) return; ya = true; if (g === true) Sonido.toca('inicio'); sp.classList.add('fuera'); setTimeout(() => { vivo = false; sp.remove(); }, 480); };
   sp.onclick = () => sale(true); setTimeout(sale, 4200);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) Sonido.silencio(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden){ Voz.para(); Sonido.silencio(); } });
 inicio(); presentacion();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
